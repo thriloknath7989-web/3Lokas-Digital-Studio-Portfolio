@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3LOKA'S Digital Studio — HTML5 Playable Ads</title>
+  <style>
+    :root {
+      --bg: #f6f9ff;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #0d9488;
+      --border: #dbeafe;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--ink); line-height: 1.5; }
+    header {
+      background: linear-gradient(135deg, #eff6ff, #ecfeff);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 18px;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .brand { font-weight: 800; font-size: 1.35rem; color: var(--accent); }
+    h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 10px 0; }
+    .sub { color: var(--muted); max-width: 640px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .btn {
+      text-decoration: none; padding: 10px 16px; border-radius: 10px; font-weight: 600;
+      border: 1px solid var(--accent); background: var(--accent); color: #fff;
+    }
+    .btn.alt { background: #fff; color: var(--accent); }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px; margin: 24px 0;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    }
+    .tag {
+      display: inline-block; font-size: 0.75rem; font-weight: 700;
+      color: var(--accent-2); background: #ccfbf1; padding: 3px 8px; border-radius: 999px;
+    }
+    .card a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    footer { border-top: 1px solid var(--border); padding: 20px 18px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">3LOKA'S Digital Studio</div>
+      <h1>Interactive HTML5 Playable Ads &amp; Code Kits</h1>
+      <p class="sub">Mobile-first playable demos for D2C brands and games — built for fast previews and network-ready ZIP/HTML handover.</p>
+      <div class="cta-row">
+        <a class="btn" href="#playables">Explore 10 Playables</a>
+        <a class="btn alt" href="#contact">Request Custom Build</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="playables">
+    <div class="grid" id="playable-grid"></div>
+  </main>
+
+  <footer id="contact">
+    <div class="wrap">
+      3LOKA'S Digital Studio • Custom builds &amp; template licenses • Demo links hosted on Cloudflare Pages.
+    </div>
+  </footer>
+
+  <script>
+    const items = [
+      ["01", "Pack the Bag 3D", "D2C / Travel"],
+      ["02", "Tap & Sort Organizer", "Storage / Utility"],
+      ["03", "Swipe Match Bundle", "E-Commerce"],
+      ["04", "Spin & Reveal Offer", "Promo Funnel"],
+      ["05", "Drag & Drop Fit Check", "Apparel / Gear"],
+      ["06", "Speed Tap Runner", "Casual Game"],
+      ["07", "Color/Skin Switcher", "Hardware / Auto"],
+      ["08", "Quiz to Recommendation", "Beauty / Health"],
+      ["09", "Puzzle Unlock End-Card", "Mobile Game"],
+      ["10", "Compare & Buy Slider", "Tech / SaaS"]
+    ];
+    const grid = document.getElementById("playable-grid");
+    grid.innerHTML = items.map(([num, name, tag]) => `
+      <article class="card">
+        <div>
+          <span class="tag">#${num} • ${tag}</span>
+          <h2 style="margin-top:8px;font-size:1.08rem;">${name}</h2>
+          <p style="color:#475569;font-size:0.9rem;margin-top:4px;">Ready slot for Cloudflare Pages live demo &amp; 15s clip.</p>
+        </div>
+        <a href="./demos/playable-${num}/" target="_blank" rel="noopener">Open Demo →</a>
+      </article>
+    `).join("");
+  </script>
+</body>
+</html>
