@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tap to Shoot — Playable Ad #01</title>
+  <style>
+    :root {
+      --bg1: #eef6ff;
+      --bg2: #fff7ed;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --blue: #2563eb;
+      --orange: #f97316;
+      --teal: #0d9488;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, var(--bg1), var(--bg2));
+      color: var(--ink);
+    }
+    .app {
+      width: 100%; height: 100%; max-width: 480px; margin: 0 auto;
+      display: flex; flex-direction: column; position: relative;
+    }
+    .hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 14px; background: rgba(255,255,255,0.92);
+      border-bottom: 1px solid var(--border); z-index: 10;
+    }
+    .pill {
+      background: #f1f5f9; border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px; font-weight: 800; font-size: 0.88rem;
+    }
+    .pill span { color: var(--blue); }
+    .mute-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 6px 10px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+    }
+    .stage {
+      flex: 1; position: relative; overflow: hidden; touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(15, 23, 42, 0.35); backdrop-filter: blur(4px); z-index: 20;
+    }
+    .overlay.hidden { display: none; }
+    .panel {
+      width: 100%; background: var(--card); border-radius: 20px; padding: 22px;
+      text-align: center; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+      border: 2px solid #dbeafe;
+    }
+    .badge {
+      display: inline-block; background: #ccfbf1; color: var(--teal);
+      font-weight: 800; font-size: 0.75rem; padding: 4px 10px; border-radius: 999px;
+    }
+    h1 { font-size: 1.55rem; margin: 10px 0 6px; }
+    p { color: var(--muted); font-size: 0.94rem; margin-bottom: 16px; }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn {
+      border: none; border-radius: 12px; padding: 13px 16px; font-size: 1rem;
+      font-weight: 800; cursor: pointer;
+    }
+    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 0 #1d4ed8; }
+    .btn-cta { background: var(--orange); color: #fff; box-shadow: 0 6px 0 #c2410c; }
+    .btn-ghost { background: #f1f5f9; color: var(--ink); border: 1px solid var(--border); }
+    .btn:active { transform: translateY(3px); box-shadow: none; }
+    .footer-bar {
+      padding: 10px 14px; background: #fff; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; z-index: 10;
+    }
+    .footer-bar .btn { flex: 1; padding: 10px; font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hud">
+      <div class="pill">Score: <span id="score">0</span></div>
+      <div class="pill">Time: <span id="time">15.0s</span></div>
+      <button class="mute-btn" id="muteBtn" type="button">Sound: ON</button>
+    </div>
+
+    <div class="stage">
+      <canvas id="game"></canvas>
+
+      <div class="overlay" id="startOverlay">
+        <div class="panel">
+          <span class="badge">3LOKA'S DIGITAL STUDIO • PLAYABLE #01</span>
+          <h1>Tap to Shoot</h1>
+          <p>Tap moving targets before the 15s timer runs out. Fast, crisp playable ad prototype.</p>
+          <div class="actions">
+            <button class="btn btn-primary" id="startBtn" type="button">Play Now</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="endOverlay">
+        <div class="panel">
+          <span class="badge">DEMO COMPLETE</span>
+          <h1 id="finalTitle">Great Aim!</h1>
+          <p id="finalText">You scored 0 points. Ready for the full game?</p>
+          <div class="actions">
+            <button class="btn btn-cta" id="ctaOverlayBtn" type="button">Install / Claim Offer</button>
+            <button class="btn btn-ghost" id="replayBtn" type="button">Replay Demo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bar">
+      <button class="btn btn-cta" id="ctaBarBtn" type="button">Get Game →</button>
+    </div>
+  </div>
+
+  <script>
+    // Ad network click hook (replace URL or wire MRAID/clickTag in export build)
+    window.clickTag = window.clickTag || "https://example.com";
+    function openAdClick() {
+      const targetUrl = window.clickTag;
+      if (window.mraid && typeof window.mraid.open === "function") {
+        window.mraid.open(targetUrl);
+      } else {
+        window.open(targetUrl, "_blank", "noopener");
+      }
+    }
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const timeEl = document.getElementById("time");
+    const muteBtn = document.getElementById("muteBtn");
+    const startOverlay = document.getElementById("startOverlay");
+    const endOverlay = document.getElementById("endOverlay");
+    const finalTitle = document.getElementById("finalTitle");
+    const finalText = document.getElementById("finalText");
+
+    let muted = false;
+    let audioCtx = null;
+    function beep(freq = 520, dur = 0.08) {
+      if (muted) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    let w = 0, h = 0, dpr = 1;
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = rect.width; h = rect.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const DURATION = 15;
+    let running = false;
+    let score = 0;
+    let timeLeft = DURATION;
+    let lastTs = 0;
+    let spawnTimer = 0;
+    let targets = [];
+    let pops = [];
+
+    const palette = ["#ef4444", "#f97316", "#10b981", "#2563eb", "#8b5cf6"];
+
+    function spawnTarget() {
+      const r = Math.max(24, Math.min(34, w * 0.075));
+      const fromLeft = Math.random() < 0.5;
+      const y = r + 24 + Math.random() * Math.max(80, h - r * 2 - 90);
+      const speed = (110 + Math.random() * 120) * (fromLeft ? 1 : -1);
+      targets.push({
+        x: fromLeft ? -r : w + r,
+        y, r, speed,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        pts: Math.random() < 0.25 ? 25 : 10
+      });
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = DURATION;
+      targets = [];
+      pops = [];
+      spawnTimer = 0;
+      running = true;
+      scoreEl.textContent = "0";
+      timeEl.textContent = "15.0s";
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+      spawnTarget();
+      spawnTarget();
+      lastTs = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function finishGame() {
+      running = false;
+      finalTitle.textContent = score >= 80 ? "Sharp Shooter!" : "Nice Run!";
+      finalText.textContent = `You scored ${score} points in 15s. Tap below to try the full app.`;
+      endOverlay.classList.remove("hidden");
+    }
+
+    function handleShot(clientX, clientY) {
+      if (!running) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      let hitIndex = -1;
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i];
+        const dx = x - t.x;
+        const dy = y - t.y;
+        if (dx * dx + dy * dy <= (t.r + 12) * (t.r + 12)) {
+          hitIndex = i;
+          break;
+        }
+      }
+
+      if (hitIndex !== -1) {
+        const hit = targets[hitIndex];
+        targets.splice(hitIndex, 1);
+        score += hit.pts;
+        scoreEl.textContent = String(score);
+        pops.push({ x: hit.x, y: hit.y, text: `+${hit.pts}`, alpha: 1 });
+        beep(hit.pts > 10 ? 780 : 560, 0.09);
+      } else {
+        pops.push({ x, y, text: "MISS", alpha: 0.85 });
+        beep(220, 0.06);
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => handleShot(e.clientX, e.clientY));
+
+    function loop(ts) {
+      if (!running) return;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      timeLeft = Math.max(0, timeLeft - dt);
+      timeEl.textContent = `${timeLeft.toFixed(1)}s`;
+
+      spawnTimer += dt;
+      if (spawnTimer >= 0.65) {
+        spawnTimer = 0;
+        spawnTarget();
+      }
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle guide lines
+      ctx.strokeStyle = "rgba(37, 99, 235, 0.08)";
+      ctx.lineWidth = 1;
+      for (let gy = 60; gy < h; gy += 70) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      // Targets
+      targets = targets.filter((t) => {
+        t.x += t.speed * dt;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fillStyle = t.color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+
+        return t.x > -t.r * 2 && t.x < w + t.r * 2;
+      });
+
+      // Hit popups
+      pops = pops.filter((p) => {
+        p.y -= 42 * dt;
+        p.alpha -= 1.6 * dt;
+        if (p.alpha <= 0) return false;
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.font = "800 18px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = p.text === "MISS" ? "#64748b" : "#0f172a";
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.globalAlpha = 1;
+        return true;
+      });
+
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+      requestAnimationFrame(loop);
+    }
+
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? "Sound: OFF" : "Sound: ON";
+    });
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("replayBtn").addEventListener("click", startGame);
+    document.getElementById("ctaOverlayBtn").addEventListener("click", openAdClick);
+    document.getElementById("ctaBarBtn").addEventListener("click", openAdClick);
+  </script>
+</body>
+</html>
