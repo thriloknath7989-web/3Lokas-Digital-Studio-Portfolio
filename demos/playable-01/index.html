@@ -3,570 +3,450 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>3D Range Defense — Playable Ad #01</title>
+  <title>3D Tactical Range — Playable Ad #01</title>
   <style>
-    :root {
-      --sky-top: #dbeafe;
-      --sky-mid: #f0f9ff;
-      --ground-top: #fde68a;
-      --ground-bot: #f59e0b;
-      --ink: #0f172a;
-      --blue: #2563eb;
-      --orange: #f97316;
-      --teal: #0d9488;
-      --red: #dc2626;
-      --card: #ffffff;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-    html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #e2e8f0; color: var(--ink);
-    }
-    .app {
-      width: 100%; height: 100%; max-width: 480px; margin: 0 auto;
-      display: flex; flex-direction: column; position: relative;
-      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 46%, var(--ground-top) 46%, var(--ground-bot) 100%);
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
-    }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #cbd5e1; font-family: system-ui, -apple-system, sans-serif; }
+    .app { position: relative; width: 100%; height: 100%; max-width: 480px; margin: 0 auto; background: #0f172a; overflow: hidden; }
+    #scene { width: 100%; height: 100%; display: block; touch-action: none; }
+
     .hud {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 10px 12px; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px);
-      border-bottom: 1px solid rgba(15,23,42,0.1); z-index: 10;
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
     }
-    .pill {
-      background: #ffffff; border: 1px solid #cbd5e1;
-      padding: 5px 9px; border-radius: 999px; font-weight: 800; font-size: 0.78rem;
-      box-shadow: 0 2px 0 rgba(15,23,42,0.06);
+    .hud-group { display: flex; gap: 6px; pointer-events: auto; }
+    .chip {
+      background: rgba(255,255,255,0.92); color: #0f172a; border-radius: 999px;
+      padding: 6px 10px; font-size: 0.78rem; font-weight: 800; box-shadow: 0 4px 14px rgba(0,0,0,0.18);
     }
-    .pill span { color: var(--blue); }
-    .pill.hp span { color: var(--red); }
-    .weapon-switch { display: flex; gap: 4px; }
+    .chip span { color: #2563eb; }
+    .chip.hp span { color: #dc2626; }
     .w-btn {
-      border: 1px solid #cbd5e1; background: #fff; color: var(--ink);
-      padding: 5px 8px; border-radius: 999px; font-weight: 800; font-size: 0.73rem; cursor: pointer;
+      border: none; border-radius: 999px; padding: 6px 10px; font-size: 0.76rem; font-weight: 800;
+      background: rgba(255,255,255,0.9); color: #0f172a; cursor: pointer;
     }
-    .w-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .stage { flex: 1; position: relative; overflow: hidden; touch-action: none; }
-    canvas { display: block; width: 100%; height: 100%; }
+    .w-btn.active { background: #2563eb; color: #fff; }
+
+    .crosshair {
+      position: absolute; width: 36px; height: 36px; border: 2px solid rgba(255,255,255,0.9);
+      border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 9;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.55);
+    }
+    .crosshair::after {
+      content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+      background: #f97316; border-radius: 50%; transform: translate(-50%, -50%);
+    }
+
+    .footer-cta {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 10;
+      display: flex; gap: 8px;
+    }
+    .btn {
+      border: none; border-radius: 14px; padding: 12px 14px; font-weight: 800; font-size: 0.94rem; cursor: pointer;
+    }
+    .btn-cta { flex: 1; background: #f97316; color: #fff; box-shadow: 0 5px 0 #c2410c; }
+    .btn-primary { background: #2563eb; color: #fff; box-shadow: 0 5px 0 #1d4ed8; }
+    .btn-ghost { background: #e2e8f0; color: #0f172a; }
+
     .overlay {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      padding: 20px; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(5px); z-index: 20;
+      position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(15,23,42,0.55); backdrop-filter: blur(6px);
     }
     .overlay.hidden { display: none; }
-    .panel {
-      width: 100%; background: var(--card); border-radius: 22px; padding: 22px;
-      text-align: center; border: 2px solid #bfdbfe;
-      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+    .card {
+      width: 100%; background: #ffffff; border-radius: 22px; padding: 22px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
     }
-    .badge {
-      display: inline-block; background: #ccfbf1; color: var(--teal);
-      font-weight: 800; font-size: 0.72rem; padding: 4px 10px; border-radius: 999px;
-    }
-    h1 { font-size: 1.5rem; margin: 10px 0 6px; }
-    p { color: #475569; font-size: 0.9rem; margin-bottom: 16px; }
-    .actions { display: flex; flex-direction: column; gap: 10px; }
-    .btn {
-      border: none; border-radius: 14px; padding: 13px 16px; font-size: 1rem;
-      font-weight: 800; cursor: pointer;
-    }
-    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 0 #1d4ed8; }
-    .btn-cta { background: var(--orange); color: #fff; box-shadow: 0 6px 0 #c2410c; }
-    .btn-ghost { background: #f1f5f9; color: var(--ink); border: 1px solid #cbd5e1; }
-    .btn:active { transform: translateY(3px); box-shadow: none; }
-    .footer-bar {
-      padding: 10px 12px; background: rgba(255,255,255,0.95);
-      border-top: 1px solid #cbd5e1; display: flex; gap: 8px; z-index: 10;
-    }
-    .footer-bar .btn { flex: 1; padding: 11px; font-size: 0.95rem; }
+    .badge { display: inline-block; background: #dbeafe; color: #1d4ed8; font-weight: 800; font-size: 0.72rem; padding: 4px 10px; border-radius: 999px; }
+    h1 { font-size: 1.45rem; margin: 10px 0 6px; color: #0f172a; }
+    p { font-size: 0.9rem; color: #475569; margin-bottom: 16px; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="app">
+    <canvas id="scene"></canvas>
+    <div class="crosshair" id="crosshair" style="left:50%;top:48%;"></div>
+
     <div class="hud">
-      <div class="pill">Score: <span id="score">0</span></div>
-      <div class="pill">Wave: <span id="wave">1/3</span></div>
-      <div class="pill hp">Base: <span id="hp">100</span></div>
-      <div class="weapon-switch">
-        <button class="w-btn active" id="gunBtn" type="button">1911 Gun</button>
-        <button class="w-btn" id="knifeBtn" type="button">Blade</button>
+      <div class="hud-group">
+        <div class="chip">Score: <span id="score">0</span></div>
+        <div class="chip">Wave: <span id="wave">1/3</span></div>
+        <div class="chip hp">Base: <span id="hp">100</span></div>
+      </div>
+      <div class="hud-group">
+        <button class="w-btn active" id="gunBtn" type="button">1911</button>
+        <button class="w-btn" id="knifeBtn" type="button">Knife</button>
       </div>
     </div>
 
-    <div class="stage">
-      <canvas id="game"></canvas>
-
-      <div class="overlay" id="startOverlay">
-        <div class="panel">
-          <span class="badge">3LOKA'S DIGITAL STUDIO • PLAYABLE #01</span>
-          <h1>3D Range Defense</h1>
-          <p>Riflemen &amp; spear raiders are charging in. Tap to shoot with the 1911 pistol or throw the blade before they breach your base.</p>
-          <div class="actions">
-            <button class="btn btn-primary" id="startBtn" type="button">Defend &amp; Play</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="overlay hidden" id="endOverlay">
-        <div class="panel">
-          <span class="badge" id="endBadge">WAVE CLEARED</span>
-          <h1 id="finalTitle">Target Complete!</h1>
-          <p id="finalText">Score: 0 • Kills: 0</p>
-          <div class="actions">
-            <button class="btn btn-cta" id="ctaOverlayBtn" type="button">Install / Claim Offer</button>
-            <button class="btn btn-ghost" id="replayBtn" type="button">Replay Demo</button>
-          </div>
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <span class="badge">3LOKA'S DIGITAL STUDIO • WEBGL 3D</span>
+        <h1>3D Tactical Range</h1>
+        <p>Aim with 3D lighting, recoil &amp; shadows. Switch between 1911 pistol and throwing blade to stop charging attackers.</p>
+        <div class="stack">
+          <button class="btn btn-primary" id="startBtn" type="button">Start 3D Demo</button>
         </div>
       </div>
     </div>
 
-    <div class="footer-bar">
-      <button class="btn btn-cta" id="ctaBarBtn" type="button">Customize / Get Build →</button>
+    <div class="overlay hidden" id="endOverlay">
+      <div class="card">
+        <span class="badge" id="endBadge">COMPLETE</span>
+        <h1 id="endTitle">Mission Clear</h1>
+        <p id="endText">Score: 0 • Kills: 0</p>
+        <div class="stack">
+          <button class="btn btn-cta" id="ctaOverlayBtn" type="button">Install / Request Custom Build</button>
+          <button class="btn btn-ghost" id="replayBtn" type="button">Replay</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-cta">
+      <button class="btn btn-cta" id="ctaBarBtn" type="button">Get Custom 3D Build →</button>
     </div>
   </div>
 
-  <script>
-    // Swap enemy/weapon themes per client requirement (e.g., zombies, drones, D2C items)
-    const CONFIG = {
-      totalWaves: 3,
-      killsPerWave: 6,
-      baseHp: 100,
-      weapons: {
-        gun: { damage: 35, speed: 12, label: "1911 Gun" },
-        knife: { damage: 60, speed: 8.5, label: "Blade" }
-      }
-    };
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 
     window.clickTag = window.clickTag || "https://example.com";
-    function openAdClick() {
-      const url = window.clickTag;
-      if (window.mraid && typeof window.mraid.open === "function") window.mraid.open(url);
-      else window.open(url, "_blank", "noopener");
-    }
+    const openAd = () => {
+      if (window.mraid && typeof window.mraid.open === "function") window.mraid.open(window.clickTag);
+      else window.open(window.clickTag, "_blank", "noopener");
+    };
 
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
+    const app = document.getElementById("app");
+    const canvas = document.getElementById("scene");
+    const crosshair = document.getElementById("crosshair");
     const scoreEl = document.getElementById("score");
     const waveEl = document.getElementById("wave");
     const hpEl = document.getElementById("hp");
-    const gunBtn = document.getElementById("gunBtn");
-    const knifeBtn = document.getElementById("knifeBtn");
     const startOverlay = document.getElementById("startOverlay");
     const endOverlay = document.getElementById("endOverlay");
 
-    let weapon = "gun";
-    let w = 0, h = 0, dpr = 1;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcbe3f7);
+    scene.fog = new THREE.Fog(0xcbe3f7, 16, 42);
+
+    const camera = new THREE.PerspectiveCamera(50, app.clientWidth / app.clientHeight, 0.1, 100);
+    camera.position.set(0, 2.2, 8.5);
+    camera.lookAt(0, 1.4, -4);
+
     function resize() {
-      const r = canvas.parentElement.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = r.width; h = r.height;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = app.clientWidth, h = app.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
     }
     window.addEventListener("resize", resize);
     resize();
 
-    let running = false, score = 0, kills = 0, wave = 1, waveKills = 0, baseHp = CONFIG.baseHp;
-    let lastTs = 0, spawnTimer = 0, recoil = 0, flash = 0, shake = 0;
-    let aimX = w * 0.5, aimY = h * 0.52;
-    let enemies = [], projectiles = [], sparks = [], popups = [];
+    // Realistic 3-point lighting
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8b7355, 0.95));
+    const sun = new THREE.DirectionalLight(0xfff5e4, 1.8);
+    sun.position.set(6, 12, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    rim.position.set(-7, 5, -6);
+    scene.add(rim);
+
+    // Desert/Range Floor
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 60),
+      new THREE.MeshStandardMaterial({ color: 0xd6b47c, roughness: 0.92, metalness: 0.04 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Subtle cover barriers in 3 lanes
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7, metalness: 0.25 });
+    [-3.2, 0, 3.2].forEach((x) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.5), barrierMat);
+      b.position.set(x, 0.35, -1.5);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      scene.add(b);
+    });
+
+    // Build detailed 3D 1911 Pistol (first-person viewmodel)
+    function buildPistol() {
+      const g = new THREE.Group();
+      const slideMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: 0.85, roughness: 0.28 });
+      const barrelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.2 });
+      const gripMat = new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.78, metalness: 0.05 });
+
+      const slide = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 1.15), slideMat);
+      slide.position.set(0, 0.08, -0.35);
+      g.add(slide);
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.25, 16), barrelMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.09, -0.96);
+      g.add(barrel);
+
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.56, 0.28), gripMat);
+      grip.position.set(0, -0.22, 0.08);
+      grip.rotation.x = 0.28;
+      g.add(grip);
+
+      const flash = new THREE.PointLight(0xffb703, 0, 6);
+      flash.position.set(0, 0.1, -1.2);
+      g.add(flash);
+      g.userData.flash = flash;
+      return g;
+    }
+
+    // Build detailed 3D Blade / Knife
+    function buildKnife() {
+      const g = new THREE.Group();
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.92, roughness: 0.22 });
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0xe7dcc8, roughness: 0.65 });
+
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.05, 6), bladeMat);
+      blade.rotation.x = -Math.PI / 2;
+      blade.scale.set(1.2, 1, 0.35);
+      blade.position.set(0, 0.05, -0.55);
+      g.add(blade);
+
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.12), bladeMat);
+      guard.position.set(0, 0.05, -0.02);
+      g.add(guard);
+
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.45, 12), handleMat);
+      handle.rotation.x = Math.PI / 2;
+      handle.position.set(0, 0.05, 0.24);
+      g.add(handle);
+      return g;
+    }
+
+    const weaponPivot = new THREE.Group();
+    weaponPivot.position.set(0.65, -0.62, -1.45);
+    camera.add(weaponPivot);
+    scene.add(camera);
+
+    const pistolMesh = buildPistol();
+    const knifeMesh = buildKnife();
+    knifeMesh.visible = false;
+    weaponPivot.add(pistolMesh, knifeMesh);
+
+    // Build articulated 3D attacker (rifleman / spear raider)
+    function buildEnemy(kind) {
+      const root = new THREE.Group();
+      const isRifle = kind === "rifleman";
+
+      const coatMat = new THREE.MeshStandardMaterial({ color: isRifle ? 0x6b7f2a : 0xb45309, roughness: 0.72 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xe5b899, roughness: 0.65 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6, roughness: 0.4 });
+
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 6, 12), coatMat);
+      torso.position.y = 1.15;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 14), skinMat);
+      head.position.y = 1.95;
+      head.castShadow = true;
+      root.add(head);
+
+      const hat = new THREE.Mesh(
+        isRifle ? new THREE.CylinderGeometry(0.27, 0.31, 0.18, 14) : new THREE.ConeGeometry(0.32, 0.32, 10),
+        new THREE.MeshStandardMaterial({ color: isRifle ? 0x4d5d1d : 0x4b5563, roughness: 0.85 })
+      );
+      hat.position.y = isRifle ? 2.22 : 2.24;
+      root.add(hat);
+
+      const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.65, 4, 8), darkMat);
+      legL.position.set(-0.16, 0.42, 0);
+      const legR = legL.clone();
+      legR.position.x = 0.16;
+      root.add(legL, legR);
+
+      // Weapon prop
+      if (isRifle) {
+        const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 1.35), darkMat);
+        rifle.position.set(0.32, 1.25, 0.35);
+        root.add(rifle);
+      } else {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.85, 8), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+        shaft.rotation.x = Math.PI / 2.4;
+        shaft.position.set(0.34, 1.45, 0.25);
+        root.add(shaft);
+      }
+
+      root.userData = { kind, legL, legR, hp: isRifle ? 70 : 95, flashTimer: 0 };
+      return root;
+    }
+
+    let weaponType = "gun";
+    let running = false, score = 0, kills = 0, wave = 1, waveKills = 0, hp = 100;
+    let recoil = 0, spawnTimer = 0, aimNdcX = 0, aimNdcY = 0;
+    const enemies = [];
+    const tracers = [];
+    const raycaster = new THREE.Raycaster();
 
     function spawnEnemy() {
-      const lane = Math.floor(Math.random() * 3); // 0 left, 1 center, 2 right
-      const laneOffset = [-0.28, 0, 0.28][lane];
+      const lanes = [-3.2, 0, 3.2];
       const kind = Math.random() < 0.5 ? "rifleman" : "spearman";
-      const maxHp = kind === "rifleman" ? 70 : 90;
-      enemies.push({
-        kind,
-        laneOffset,
-        z: 0.08, // 0 = horizon, 1 = breaching player base
-        speed: (0.14 + wave * 0.03) * (kind === "spearman" ? 1.12 : 0.96),
-        hp: maxHp,
-        maxHp,
-        hitFlash: 0,
-        stride: Math.random() * Math.PI * 2,
-        attackCooldown: 0.7
-      });
+      const mesh = buildEnemy(kind);
+      mesh.position.set(lanes[Math.floor(Math.random() * 3)], 0, -24);
+      scene.add(mesh);
+      enemies.push(mesh);
     }
 
-    function getEnemyScreenPos(en) {
-      const horizonY = h * 0.45;
-      const baseY = h * 0.84;
-      const y = horizonY + (baseY - horizonY) * Math.pow(en.z, 1.15);
-      const spread = 0.22 + en.z * 0.95;
-      const x = w * 0.5 + en.laneOffset * w * spread;
-      const scale = 0.42 + en.z * 0.95;
-      return { x, y, scale };
-    }
-
-    function startGame() {
-      score = 0; kills = 0; wave = 1; waveKills = 0; baseHp = CONFIG.baseHp;
-      enemies = []; projectiles = []; sparks = []; popups = [];
-      recoil = 0; flash = 0; shake = 0; spawnTimer = 0;
+    function resetGame() {
+      enemies.forEach((e) => scene.remove(e));
+      enemies.length = 0;
+      score = 0; kills = 0; wave = 1; waveKills = 0; hp = 100; recoil = 0; spawnTimer = 0;
+      scoreEl.textContent = "0"; waveEl.textContent = "1/3"; hpEl.textContent = "100";
       running = true;
-      scoreEl.textContent = "0";
-      waveEl.textContent = `1/${CONFIG.totalWaves}`;
-      hpEl.textContent = String(baseHp);
       startOverlay.classList.add("hidden");
       endOverlay.classList.add("hidden");
       spawnEnemy(); spawnEnemy();
-      lastTs = performance.now();
-      requestAnimationFrame(loop);
     }
 
-    function finishGame(victory) {
+    function endGame(win) {
       running = false;
-      document.getElementById("endBadge").textContent = victory ? "TARGET COMPLETE" : "BASE BREACHED";
-      document.getElementById("finalTitle").textContent = victory ? "Attackers Cleared!" : "Try Another Run";
-      document.getElementById("finalText").textContent = `Score: ${score} • Eliminated: ${kills}`;
+      document.getElementById("endBadge").textContent = win ? "TARGET COMPLETE" : "BREACHED";
+      document.getElementById("endTitle").textContent = win ? "Attackers Cleared!" : "Base Overrun";
+      document.getElementById("endText").textContent = `Score: ${score} • Eliminated: ${kills}`;
       endOverlay.classList.remove("hidden");
     }
 
-    function fireAt(clientX, clientY) {
+    function shoot(clientX, clientY) {
       if (!running) return;
       const rect = canvas.getBoundingClientRect();
-      aimX = Math.max(16, Math.min(w - 16, clientX - rect.left));
-      aimY = Math.max(16, Math.min(h - 90, clientY - rect.top));
+      const x = clientX - rect.left, y = clientY - rect.top;
+      crosshair.style.left = `${x}px`;
+      crosshair.style.top = `${y}px`;
 
-      recoil = 20;
-      flash = weapon === "gun" ? 1 : 0.2;
-      shake = weapon === "gun" ? 5 : 3;
+      aimNdcX = (x / rect.width) * 2 - 1;
+      aimNdcY = -(y / rect.height) * 2 + 1;
+      weaponPivot.lookAt(camera.localToWorld(new THREE.Vector3(aimNdcX * 4, aimNdcY * 2.5, -8)));
 
-      const startX = w * 0.5;
-      const startY = h - 24;
-      projectiles.push({
-        x: startX, y: startY,
-        tx: aimX, ty: aimY,
-        t: 0,
-        type: weapon,
-        angle: Math.atan2(aimY - startY, aimX - startX)
-      });
-    }
+      recoil = weaponType === "gun" ? 0.35 : 0.55;
+      if (weaponType === "gun") pistolMesh.userData.flash.intensity = 5;
 
-    function resolveHit(tx, ty, type) {
-      let bestIdx = -1;
-      let bestZ = -1;
-      for (let i = 0; i < enemies.length; i++) {
-        const en = enemies[i];
-        const pos = getEnemyScreenPos(en);
-        const rx = 34 * pos.scale;
-        const ry = 56 * pos.scale;
-        if (Math.abs(tx - pos.x) <= rx && Math.abs(ty - (pos.y - 26 * pos.scale)) <= ry) {
-          if (en.z > bestZ) { bestZ = en.z; bestIdx = i; }
-        }
-      }
+      raycaster.setFromCamera(new THREE.Vector2(aimNdcX, aimNdcY), camera);
+      const hits = raycaster.intersectObjects(enemies, true);
 
-      if (bestIdx !== -1) {
-        const en = enemies[bestIdx];
-        const pos = getEnemyScreenPos(en);
-        en.hp -= CONFIG.weapons[type].damage;
-        en.hitFlash = 1;
-        en.z = Math.max(0.08, en.z - 0.05); // knockback
-        score += 20;
-        scoreEl.textContent = String(score);
+      // Visual tracer line
+      const start = weaponPivot.getWorldPosition(new THREE.Vector3());
+      const end = hits.length ? hits[0].point : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 26);
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([start, end]),
+        new THREE.LineBasicMaterial({ color: weaponType === "gun" ? 0xfacc15 : 0xf8fafc })
+      );
+      scene.add(line);
+      tracers.push({ line, life: 0.08 });
 
-        for (let s = 0; s < 10; s++) {
-          const a = (Math.PI * 2 * s) / 10;
-          sparks.push({
-            x: tx, y: ty,
-            vx: Math.cos(a) * (80 + Math.random() * 110),
-            vy: Math.sin(a) * (80 + Math.random() * 110),
-            life: 0.32,
-            color: s % 2 === 0 ? "#f97316" : "#fde047"
-          });
-        }
-        popups.push({ x: pos.x, y: pos.y - 58 * pos.scale, text: `-${CONFIG.weapons[type].damage}`, alpha: 1, color: "#ef4444" });
-
-        if (en.hp <= 0) {
-          enemies.splice(bestIdx, 1);
-          kills += 1;
-          waveKills += 1;
-          score += 50;
+      if (hits.length) {
+        let obj = hits[0].object;
+        while (obj.parent && !enemies.includes(obj)) obj = obj.parent;
+        if (enemies.includes(obj)) {
+          const dmg = weaponType === "gun" ? 35 : 65;
+          obj.userData.hp -= dmg;
+          obj.userData.flashTimer = 0.12;
+          obj.position.z -= 1.2; // 3D knockback
+          score += 25;
           scoreEl.textContent = String(score);
-          if (waveKills >= CONFIG.killsPerWave) {
-            if (wave >= CONFIG.totalWaves) {
-              finishGame(true);
-            } else {
-              wave += 1;
-              waveKills = 0;
-              waveEl.textContent = `${wave}/${CONFIG.totalWaves}`;
-              popups.push({ x: w * 0.5, y: h * 0.42, text: `WAVE ${wave}!`, alpha: 1.2, color: "#2563eb" });
+
+          if (obj.userData.hp <= 0) {
+            scene.remove(obj);
+            enemies.splice(enemies.indexOf(obj), 1);
+            kills += 1; waveKills += 1; score += 60;
+            scoreEl.textContent = String(score);
+            if (waveKills >= 6) {
+              if (wave >= 3) endGame(true);
+              else { wave += 1; waveKills = 0; waveEl.textContent = `${wave}/3`; }
             }
           }
         }
-      } else {
-        popups.push({ x: tx, y: ty - 8, text: "MISS", alpha: 0.75, color: "#334155" });
       }
     }
 
-    function drawEnvironment() {
-      const horizonY = h * 0.45;
-      // Distant hills
-      ctx.fillStyle = "#93c5fd";
-      ctx.beginPath();
-      ctx.moveTo(0, horizonY);
-      ctx.quadraticCurveTo(w * 0.25, horizonY - 46, w * 0.52, horizonY - 10);
-      ctx.quadraticCurveTo(w * 0.8, horizonY - 52, w, horizonY - 8);
-      ctx.lineTo(w, horizonY);
-      ctx.closePath();
-      ctx.fill();
-
-      // 3D perspective lanes
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
-      ctx.lineWidth = 2;
-      for (let i = -3; i <= 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5 + i * 26, horizonY);
-        ctx.lineTo(w * 0.5 + i * 155, h);
-        ctx.stroke();
-      }
-    }
-
-    function drawEnemy(en, dt) {
-      en.stride += dt * 9;
-      en.hitFlash = Math.max(0, en.hitFlash - dt * 6);
-      const { x, y, scale } = getEnemyScreenPos(en);
-      const bob = Math.abs(Math.sin(en.stride)) * 6 * scale;
-
-      ctx.save();
-      ctx.translate(x, y);
-
-      // Ground shadow
-      ctx.fillStyle = "rgba(15, 23, 42, 0.26)";
-      ctx.beginPath();
-      ctx.ellipse(0, 4 * scale, 26 * scale, 7 * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.translate(0, -bob);
-
-      // Legs
-      const legSwing = Math.sin(en.stride) * 10 * scale;
-      ctx.strokeStyle = en.hitFlash > 0 ? "#ffffff" : (en.kind === "rifleman" ? "#3f6212" : "#78350f");
-      ctx.lineWidth = 8 * scale;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-8 * scale, -22 * scale); ctx.lineTo(-10 * scale + legSwing, 0);
-      ctx.moveTo(8 * scale, -22 * scale); ctx.lineTo(10 * scale - legSwing, 0);
-      ctx.stroke();
-
-      // 3D Torso
-      const torsoGrad = ctx.createLinearGradient(-18 * scale, 0, 18 * scale, 0);
-      torsoGrad.addColorStop(0, en.hitFlash > 0 ? "#ffffff" : "#1e293b");
-      torsoGrad.addColorStop(0.5, en.hitFlash > 0 ? "#fef08a" : (en.kind === "rifleman" ? "#65a30d" : "#d97706"));
-      torsoGrad.addColorStop(1, en.hitFlash > 0 ? "#ffffff" : "#0f172a");
-      ctx.fillStyle = torsoGrad;
-      ctx.beginPath();
-      ctx.roundRect(-16 * scale, -56 * scale, 32 * scale, 36 * scale, 9 * scale);
-      ctx.fill();
-
-      // Head
-      ctx.fillStyle = en.hitFlash > 0 ? "#ffffff" : "#fed7aa";
-      ctx.beginPath();
-      ctx.arc(0, -70 * scale, 14 * scale, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Hat / Caveman hair
-      if (en.kind === "rifleman") {
-        ctx.fillStyle = "#4d7c0f";
-        ctx.beginPath();
-        ctx.roundRect(-16 * scale, -84 * scale, 32 * scale, 10 * scale, 5 * scale);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = "#57534e";
-        ctx.beginPath();
-        ctx.arc(0, -76 * scale, 16 * scale, Math.PI, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Weapon held by attacker (3rd photo rifle / 4th photo spear silhouette)
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 5 * scale;
-      ctx.beginPath();
-      if (en.kind === "rifleman") {
-        ctx.moveTo(-22 * scale, -40 * scale);
-        ctx.lineTo(24 * scale, -50 * scale);
-      } else {
-        ctx.moveTo(-34 * scale, -26 * scale);
-        ctx.lineTo(24 * scale, -64 * scale);
-      }
-      ctx.stroke();
-
-      // HP bar
-      const hpRatio = Math.max(0, en.hp / en.maxHp);
-      ctx.fillStyle = "rgba(15,23,42,0.5)";
-      ctx.fillRect(-22 * scale, -98 * scale, 44 * scale, 6 * scale);
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(-22 * scale, -98 * scale, 44 * scale * hpRatio, 6 * scale);
-
-      ctx.restore();
-    }
-
-    function drawWeapon3D() {
-      const bx = w * 0.5;
-      const by = h - 18 + recoil * 0.65;
-      const angle = Math.atan2(aimY - by, aimX - bx);
-
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(angle + Math.PI / 2);
-
-      if (weapon === "gun") {
-        // Muzzle flash
-        if (flash > 0) {
-          ctx.fillStyle = `rgba(250, 204, 21, ${flash})`;
-          ctx.beginPath();
-          ctx.arc(0, -68, 22 * flash, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // 1911-style 3D pistol (photo 1 inspiration)
-        ctx.fillStyle = "#334155";
-        ctx.beginPath();
-        ctx.roundRect(-11, -56, 22, 42, 4);
-        ctx.fill();
-        ctx.fillStyle = "#64748b";
-        ctx.fillRect(-6, -54, 5, 36);
-        // Brown grip
-        ctx.fillStyle = "#7c2d12";
-        ctx.beginPath();
-        ctx.roundRect(-10, -16, 20, 24, 4);
-        ctx.fill();
-      } else {
-        // Leaf-blade throwing knife (photo 2 inspiration)
-        ctx.fillStyle = "#e2e8f0";
-        ctx.beginPath();
-        ctx.moveTo(0, -66);
-        ctx.quadraticCurveTo(13, -38, 6, -16);
-        ctx.lineTo(-6, -16);
-        ctx.quadraticCurveTo(-13, -38, 0, -66);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#f5f5f4";
-        ctx.fillRect(-7, -16, 14, 22);
-      }
-      ctx.restore();
-
-      // Crosshair
-      ctx.strokeStyle = "#2563eb";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(aimX, aimY, 15, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    function loop(ts) {
-      if (!running) return;
-      const dt = Math.min(0.05, (ts - lastTs) / 1000);
-      lastTs = ts;
-
-      spawnTimer += dt;
-      if (spawnTimer >= Math.max(0.65, 1.35 - wave * 0.18) && enemies.length < 5) {
-        spawnTimer = 0;
-        spawnEnemy();
-      }
-
-      recoil = Math.max(0, recoil - dt * 110);
-      flash = Math.max(0, flash - dt * 9);
-      shake = Math.max(0, shake - dt * 30);
-
-      ctx.save();
-      if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-      ctx.clearRect(-20, -20, w + 40, h + 40);
-
-      drawEnvironment();
-
-      // Advance enemies & check base breach
-      const surviving = [];
-      for (const en of enemies) {
-        en.z += en.speed * dt;
-        if (en.z >= 1.0) {
-          en.attackCooldown -= dt;
-          if (en.attackCooldown <= 0) {
-            en.attackCooldown = 1.0;
-            baseHp = Math.max(0, baseHp - 15);
-            hpEl.textContent = String(baseHp);
-            shake = 9;
-            popups.push({ x: w * 0.5, y: h * 0.78, text: "-15 BASE", alpha: 1, color: "#dc2626" });
-            if (baseHp <= 0) { finishGame(false); ctx.restore(); return; }
-          }
-          en.z = 0.96;
-        }
-        surviving.push(en);
-      }
-      enemies = surviving.sort((a, b) => a.z - b.z);
-      enemies.forEach((en) => drawEnemy(en, dt));
-
-      // Projectiles
-      projectiles = projectiles.filter((p) => {
-        p.t += dt * CONFIG.weapons[p.type].speed;
-        const prog = Math.min(1, p.t);
-        const cx = p.x + (p.tx - p.x) * prog;
-        const cy = p.y + (p.ty - p.y) * prog - Math.sin(prog * Math.PI) * 20;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(p.angle + Math.PI / 2 + (p.type === "knife" ? prog * 14 : 0));
-        if (p.type === "gun") {
-          ctx.fillStyle = "#facc15";
-          ctx.beginPath(); ctx.ellipse(0, 0, 4, 12, 0, 0, Math.PI * 2); ctx.fill();
-        } else {
-          ctx.fillStyle = "#f8fafc";
-          ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(7, 8); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
-
-        if (prog >= 1) {
-          resolveHit(p.tx, p.ty, p.type);
-          return false;
-        }
-        return true;
-      });
-
-      // Sparks
-      sparks = sparks.filter((s) => {
-        s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.life -= dt;
-        if (s.life <= 0) return false;
-        ctx.fillStyle = s.color;
-        ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill();
-        return true;
-      });
-
-      // Popups
-      popups = popups.filter((p) => {
-        p.y -= 44 * dt; p.alpha -= 1.3 * dt;
-        if (p.alpha <= 0) return false;
-        ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.font = "900 17px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.text, p.x, p.y);
-        ctx.globalAlpha = 1;
-        return true;
-      });
-
-      drawWeapon3D();
-      ctx.restore();
-      requestAnimationFrame(loop);
-    }
-
-    canvas.addEventListener("pointerdown", (e) => fireAt(e.clientX, e.clientY));
+    canvas.addEventListener("pointerdown", (e) => shoot(e.clientX, e.clientY));
     canvas.addEventListener("pointermove", (e) => {
       const r = canvas.getBoundingClientRect();
-      aimX = e.clientX - r.left; aimY = e.clientY - r.top;
+      crosshair.style.left = `${e.clientX - r.left}px`;
+      crosshair.style.top = `${e.clientY - r.top}px`;
     });
 
-    gunBtn.addEventListener("click", () => {
-      weapon = "gun";
+    document.getElementById("gunBtn").addEventListener("click", () => {
+      weaponType = "gun";
+      pistolMesh.visible = true; knifeMesh.visible = false;
       gunBtn.classList.add("active"); knifeBtn.classList.remove("active");
     });
-    knifeBtn.addEventListener("click", () => {
-      weapon = "knife";
+    document.getElementById("knifeBtn").addEventListener("click", () => {
+      weaponType = "knife";
+      pistolMesh.visible = false; knifeMesh.visible = true;
       knifeBtn.classList.add("active"); gunBtn.classList.remove("active");
     });
 
-    document.getElementById("startBtn").addEventListener("click", startGame);
-    document.getElementById("replayBtn").addEventListener("click", startGame);
-    document.getElementById("ctaOverlayBtn").addEventListener("click", openAdClick);
-    document.getElementById("ctaBarBtn").addEventListener("click", openAdClick);
+    document.getElementById("startBtn").addEventListener("click", resetGame);
+    document.getElementById("replayBtn").addEventListener("click", resetGame);
+    document.getElementById("ctaOverlayBtn").addEventListener("click", openAd);
+    document.getElementById("ctaBarBtn").addEventListener("click", openAd);
+
+    let prev = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+
+      recoil = Math.max(0, recoil - dt * 2.2);
+      pistolMesh.userData.flash.intensity = Math.max(0, pistolMesh.userData.flash.intensity - dt * 45);
+      weaponPivot.position.z = -1.45 + recoil * 0.45;
+      if (weaponType === "knife") knifeMesh.rotation.z += recoil * 0.35;
+
+      if (running) {
+        spawnTimer += dt;
+        if (spawnTimer >= Math.max(0.75, 1.5 - wave * 0.2) && enemies.length < 5) {
+          spawnTimer = 0;
+          spawnEnemy();
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          e.position.z += (2.4 + wave * 0.45) * dt;
+          const swing = Math.sin(now * 0.012 + i) * 0.45;
+          e.userData.legL.rotation.x = swing;
+          e.userData.legR.rotation.x = -swing;
+
+          if (e.position.z >= 5.6) {
+            hp = Math.max(0, hp - 15);
+            hpEl.textContent = String(hp);
+            scene.remove(e);
+            enemies.splice(i, 1);
+            if (hp <= 0) { endGame(false); break; }
+          }
+        }
+      }
+
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        tracers[i].life -= dt;
+        if (tracers[i].life <= 0) {
+          scene.remove(tracers[i].line);
+          tracers[i].line.geometry.dispose();
+          tracers.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
